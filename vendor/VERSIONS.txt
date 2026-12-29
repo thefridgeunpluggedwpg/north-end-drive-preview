@@ -1,0 +1,3 @@
+Vendored libraries (same-origin, licences alongside):
+- JoltPhysics.js 1.1.2 (official WASM build, jolt-physics npm package from github.com/jrouwe/JoltPhysics.js), MIT, see vendor/jolt/LICENSE
+- recast-navigation 0.44.0 core + wasm (github.com/isaac-mason/recast-navigation-js), MIT, see vendor/recast/LICENSE. Vendored for future traffic/police AI only; loaded by a one-line import check.

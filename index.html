@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="NED Jolt">
+<meta name="ned-version" content="0.1.0-jolt">
+<meta name="theme-color" content="#1b1a17">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>North End Drive Jolt preview</title>
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div class="plate" id="title"><span class="plate-name">North End Drive</span><span class="plate-sub">prototype</span></div>
+  <div class="gauge" id="gauge" aria-hidden="true"><span id="speed">0</span><small>km/h</small></div>
+  <div class="topbtns">
+    <button id="reset" class="tag" type="button">Reset</button>
+    <button id="quality" class="tag" type="button">Detail: high</button>
+    <button id="fullscreen" class="tag" type="button" aria-pressed="false">Full screen</button>
+  </div>
+  <div id="touch" class="touch" hidden>
+    <div class="stick" id="stick" role="application" aria-label="Steering stick">
+      <div class="stick-bezel"><i class="rivet"></i><i class="rivet"></i><i class="rivet"></i><i class="rivet"></i>
+        <div class="stick-socket"><i class="tick tick-l"></i><i class="tick tick-r"></i><i class="tick tick-u"></i><i class="tick tick-d"></i></div>
+        <div class="stick-cap" id="stick-cap"><i></i></div>
+      </div>
+    </div>
+    <div class="pedals">
+      <button class="driftbtn" id="drift" type="button" aria-label="Drift (handbrake)">
+        <svg viewBox="0 0 48 32" aria-hidden="true" class="drift-ico">
+          <path d="M6 25c6-1 9-6 12-11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="3 3"/>
+          <path d="M14 27c7-1 11-6 14-12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="3 3"/>
+          <g transform="rotate(-18 32 15)">
+            <rect x="22" y="9" width="20" height="11" rx="2.5" fill="currentColor"/>
+            <rect x="26" y="11.5" width="5" height="6" rx="1" fill="#1a1714"/>
+            <rect x="34" y="11.5" width="5" height="6" rx="1" fill="#1a1714"/>
+          </g>
+          <path d="M40 8l4-4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+        </svg>
+        <span>Drift</span>
+      </button>
+      <button class="pedal brake" id="brake" type="button" aria-label="Brake / Reverse"><span>Brake</span><i class="pedal-dir" aria-hidden="true">↑</i><i class="tread"></i><b class="strip"></b></button>
+      <button class="pedal gas" id="gas" type="button" aria-label="Gas"><span>Gas</span><i class="pedal-dir" aria-hidden="true">↑</i><i class="tread"></i></button>
+    </div>
+  </div>
+  <div class="fps" id="fps" hidden></div>
+  <p class="fsnote" id="fsnote" role="status" hidden></p>
+  <p class="hint" id="hint">WASD / Arrows to drive &middot; Space to drift &middot; R resets</p>
+</div>
+<div id="loading">Loading the block…</div>
+<script type="module" src="./src/main.js"></script>
+<script>
+if ('serviceWorker' in navigator) {
+  addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).catch(err => console.warn('Offline support unavailable', err));
+  });
+}
+</script>
+</body>
+</html>
