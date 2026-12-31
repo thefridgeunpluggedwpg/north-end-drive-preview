@@ -1,14 +1,19 @@
-// Four driving dials (0-100, 50 = the Dec 28 drift build with steering -30%). Saved on this device.
+// Driving dials (0-100, 50 = the Dec 28 drift build with steering -30%). Saved on this device.
 import { TUNE } from './vehicle.js';
 const BASE = { ...TUNE };
-const KEY = 'ned-dials-v3';
-const DEF = { accel: 50, steps: 5, drift: 50, camera: 50 };
+const KEY = 'ned-dials-v4';
+const DEF = { accel: 50, steps: 5, drift: 50, camera: 50, top: 50, brakes: 50, grip: 50, highsteer: 50, centre: 50 };
 const RANGE = { steps: [1, 10] };
 const DIALS = [
   ['accel', 'Acceleration', 'Easy', 'Punchy'],
   ['steps', 'Steering steps each side of 0', '1 = twitchy', '10 = calm'],
   ['drift', 'Drift', 'Mild', 'Wild'],
   ['camera', 'Camera height', 'Low', 'High'],
+  ['top', 'Top speed', 'Slower', 'Faster'],
+  ['brakes', 'Brakes', 'Soft', 'Strong'],
+  ['grip', 'Tire grip', 'Slippery', 'Glued'],
+  ['highsteer', 'Steering at high speed', 'Less', 'More'],
+  ['centre', 'Wheel snap back to centre', 'Slow', 'Fast'],
 ];
 const m = (n, lo, mid, hi) => n <= 50 ? lo + (mid - lo) * (n / 50) : mid + (hi - mid) * ((n - 50) / 50);
 export function setupDials(chase) {
@@ -22,6 +27,12 @@ export function setupDials(chase) {
     TUNE.driftGrip = m(st.drift, 3.2, BASE.driftGrip, .9);
     TUNE.driftYawKick = m(st.drift, .45, BASE.driftYawKick, 1.3);
     TUNE.maxDriftSlip = m(st.drift, .4, BASE.maxDriftSlip, .8);
+    TUNE.maxSpeed = BASE.maxSpeed * m(st.top, .7, 1, 1.25);
+    TUNE.brake = BASE.brake * m(st.brakes, .55, 1, 1.5);
+    TUNE.grip = BASE.grip * m(st.grip, .5, 1, 1.8);
+    TUNE.slideGrip = BASE.slideGrip * m(st.grip, .5, 1, 1.8);
+    TUNE.steerHighFrac = Math.min(1, BASE.steerHighFrac * m(st.highsteer, .55, 1, 1.8));
+    TUNE.steerReturn = BASE.steerReturn * m(st.centre, .4, 1, 1.8);
     chase.height = m(st.camera, 1.8, CAM.height, 4.5);
     chase.dist = m(st.camera, 5.6, CAM.dist, 8.5);
     localStorage.setItem(KEY, JSON.stringify(st));
