@@ -195,7 +195,7 @@ function readInput() {
   if (touch.steer) { steer = touch.steer; keySteer = steer; }
   else {
     // progressive ramp: a quick tap gives a small, smooth correction instead of a jerk
-    const rate = steer === 0 ? 13.0 : (steer * keySteer < 0 ? 10.0 : 6.5); // quicker keyboard turn-in and return
+    const rate = steer === 0 ? 13.0 : (steer * keySteer < 0 ? 10.0 : 4.55); // quicker keyboard turn-in and return
     keySteer += (steer - keySteer) * (1 - Math.exp(-rate * frameDt));
     if (steer === 0 && Math.abs(keySteer) < 0.01) keySteer = 0;
     steer = keySteer;

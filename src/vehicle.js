@@ -10,9 +10,9 @@ export const TUNE = {
   drag: 0.12,            // was 0.24: lighter, keeps pulling at speed
   rolling: 0.3,          // was 0.6
   wheelbase: 2.7,
-  maxSteer: 0.50,        // rad at low speed (was 0.41): more confident arcade turn-in
+  maxSteer: 0.35,        // rad at low speed (was 0.41): more confident arcade turn-in
   steerHighFrac: 0.40,   // fraction of maxSteer left at top speed
-  steerRate: 6.5,        // turn-in (was 2.6): snappy Saints Row 2-style response
+  steerRate: 4.55,       // turn-in (was 2.6): snappy Saints Row 2-style response
   steerReturn: 10.0,     // return-to-centre / reversing direction (was 5.0)
   grip: 10.0,            // was 6.6: planted, not squirrelly
   driftGrip: 1.7,        // rear grip while holding Drift (handbrake) + steering
