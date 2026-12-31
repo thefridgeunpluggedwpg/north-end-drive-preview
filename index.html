@@ -3,16 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
-<link rel="manifest" href="./manifest.webmanifest">
-<link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
-<meta name="apple-mobile-web-app-title" content="NED Jolt">
-<meta name="ned-version" content="0.1.0-jolt">
+<link rel="icon" href="data:,">
 <meta name="theme-color" content="#1b1a17">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>North End Drive Jolt preview</title>
+<title>North End Drive – Dec 28 drift build</title>
 <link rel="stylesheet" href="./style.css">
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
@@ -49,8 +45,8 @@
         </svg>
         <span>Drift</span>
       </button>
-      <button class="pedal brake" id="brake" type="button" aria-label="Brake / Reverse"><span>Brake</span><i class="pedal-dir" aria-hidden="true">↑</i><i class="tread"></i><b class="strip"></b></button>
-      <button class="pedal gas" id="gas" type="button" aria-label="Gas"><span>Gas</span><i class="pedal-dir" aria-hidden="true">↑</i><i class="tread"></i></button>
+      <button class="pedal brake" id="brake" type="button" aria-label="Brake / Reverse"><span>Brake</span><i class="tread"></i><b class="strip"></b></button>
+      <button class="pedal gas" id="gas" type="button" aria-label="Gas"><span>Gas</span><i class="tread"></i></button>
     </div>
   </div>
   <div class="fps" id="fps" hidden></div>
@@ -59,12 +55,5 @@
 </div>
 <div id="loading">Loading the block…</div>
 <script type="module" src="./src/main.js"></script>
-<script>
-if ('serviceWorker' in navigator) {
-  addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).catch(err => console.warn('Offline support unavailable', err));
-  });
-}
-</script>
 </body>
 </html>

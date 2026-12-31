@@ -2,11 +2,8 @@ import * as THREE from 'three';
 import { buildSUV } from './car.js';
 import { skyTexture, radialSprite, plateTexture } from './textures.js';
 import { buildBlock, LAYOUT } from './block.js';
-import { buildGrid } from './vehicle.js';
-import { initJolt, JoltWorld, JoltVehicle, TUNE } from './jolt-vehicle.js';
-import { init as initRecast } from '../vendor/recast/recast-navigation.mjs';
+import { Vehicle, buildGrid } from './vehicle.js';
 import { ChaseCamera } from './chase.js';
-import { feel, mountFeel } from './feel.js';
 import { applyPolish } from './polish.js';
 import { buildNeighbourhood } from './neighbourhood.js';
 
@@ -39,7 +36,7 @@ const camera = new THREE.PerspectiveCamera(innerHeight > innerWidth ? 68 : 55, i
 // late-afternoon sun, low and warm
 const sun = new THREE.DirectionalLight(0xffc890, 3.4);
 sun.position.set(-45, 30, 22); sun.castShadow = true;
-const SM = low ? 1024 : 1536;
+const SM = low ? 1024 : 2048;
 sun.shadow.mapSize.set(SM, SM);
 Object.assign(sun.shadow.camera, { left: -42, right: 42, top: 42, bottom: -42, near: 1, far: 160 });
 sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.035;
@@ -77,10 +74,7 @@ scene.add(carModel);
     carModel.add(halo);
   }
 }
-await initJolt();
-const joltWorld = new JoltWorld();
-const vehicle = new JoltVehicle(carModel, joltWorld);
-initRecast().then(() => { window.__recastReady = true; }).catch((e) => console.warn('Recast check failed', e)); // vendored for future traffic/police AI only
+const vehicle = new Vehicle(carModel);
 const chase = new ChaseCamera(camera);
 
 // contact shadow blob under the car
@@ -139,10 +133,6 @@ function renderFrame() {
 const keys = new Set();
 const touch = { steer: 0, throttle: 0, brake: 0, drift: 0 };
 addEventListener('keydown', (e) => {
-  if (feel.open) {
-    if (e.code === 'Space' && e.target.tagName !== 'BUTTON') e.preventDefault();
-    return;
-  }
   keys.add(e.code);
   if (e.code === 'KeyR') resetCar();
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
@@ -155,7 +145,7 @@ if (isTouch || params.get('touch') === '1') { touchUI.hidden = false; document.b
 // analog thumbstick: the cap follows the thumb inside the round pad; horizontal deflection steers
 const stick = document.getElementById('stick'), stickCap = document.getElementById('stick-cap');
 let stickPointer = null;
-const STICK_DEADZONE = 0.06, STICK_FULL = 0.85; // full lock reached before the rim
+const STICK_DEADZONE = 0.07, STICK_FULL = 0.85; // full lock reached before the rim
 function stickMove(e) {
   const rect = stick.getBoundingClientRect();
   const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
@@ -167,7 +157,7 @@ function stickMove(e) {
   let nx = dx / radius; // -1..1
   const mag = Math.abs(nx);
   let v = mag <= STICK_DEADZONE ? 0 : (mag - STICK_DEADZONE) / (STICK_FULL - STICK_DEADZONE);
-  v = Math.min(1, v); // linear response outside the small centre deadzone
+  v = Math.min(1, v);
   touch.steer = Math.sign(nx) * v;
   stick.classList.toggle('active', true);
 }
@@ -187,79 +177,28 @@ const stickRelease = (e) => {
   stick.classList.remove('active');
 };
 stick.addEventListener('pointerup', stickRelease); stick.addEventListener('pointercancel', stickRelease); stick.addEventListener('lostpointercapture', stickRelease);
-const pedalReleases = [];
 for (const [id, key] of [['gas', 'throttle'], ['brake', 'brake'], ['drift', 'drift']]) {
   const el = document.getElementById(id);
-  const analog = key !== 'drift';
-  const label = el.querySelector('span');
-  const original = label ? label.textContent : '';
-  let pointer = null, rect = null;
-  const set = (e) => {
-    if (!analog) { touch[key] = 1; return; }
-    const r = rect || el.getBoundingClientRect();
-    // Bottom of the pedal is a light press; the top is full pressure.
-    const p = THREE.MathUtils.clamp((r.bottom - e.clientY) / Math.max(1, r.height), 0, 1);
-    const amount = 0.15 + 0.85 * THREE.MathUtils.clamp((p - 0.08) / 0.80, 0, 1);
-    touch[key] = amount;
-    show(amount);
-  };
-  const show = (n) => {
-    if (!analog) return;
-    el.style.setProperty('--pressure', n.toFixed(3));
-    label.textContent = pointer !== null ? Math.round(n * 100) + '%' : original;
-  };
-  const release = () => {
-    pointer = null; rect = null; el.classList.remove('down'); touch[key] = 0; show(0);
-  };
-  pedalReleases.push(release);
-  el.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    if (feel.open || pointer !== null) return;
-    pointer = e.pointerId;
-    rect = el.getBoundingClientRect();
-    el.classList.add('down');
-    set(e);
-    try { el.setPointerCapture(e.pointerId); } catch {}
-  });
-  el.addEventListener('pointermove', (e) => { if (e.pointerId === pointer && analog) set(e); });
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-    el.addEventListener(type, (e) => { if (e.pointerId === pointer) release(); });
-  }
+  const on = (e) => { e.preventDefault(); el.classList.add('down'); touch[key] = 1; try { el.setPointerCapture(e.pointerId); } catch {} };
+  const off = () => { el.classList.remove('down'); touch[key] = 0; };
+  el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('lostpointercapture', off);
 }
-function clearControls() {
-  keys.clear();
-  pedalReleases.forEach(release => release());
-  stickPointer = null; touch.steer = 0;
-  stickCap.style.transform = 'translate(0px, 0px)';
-  stick.classList.remove('active');
-}
-addEventListener('blur', clearControls);
-document.addEventListener('visibilitychange', () => { if (document.hidden) clearControls(); });
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
-let keySteer = 0, keyThrottle = 0, keyBrake = 0;
-function readInput(dt = 1 / 60) {
+let keySteer = 0, frameDt = 1 / 60;
+function readInput() {
   let steer = 0, throttle = 0, brake = 0;
   if (keys.has('ArrowLeft') || keys.has('KeyA')) steer -= 1;
   if (keys.has('ArrowRight') || keys.has('KeyD')) steer += 1;
   if (keys.has('ArrowUp') || keys.has('KeyW')) throttle = 1;
   if (keys.has('ArrowDown') || keys.has('KeyS')) brake = 1;
-  // Keyboard only: smooth ramp (about 0.2 s to full lock at the default steering speed,
-  // quicker back to centre). Touch and thumbstick stay linear and direct.
-  if (stickPointer !== null || touch.steer) { steer = touch.steer; keySteer = steer; }
+  if (touch.steer) { steer = touch.steer; keySteer = steer; }
   else {
-    const ss = Math.min(2.5, Math.max(0.4, TUNE.steerRate / 3.6)); // follows the Feel steering speed
-    const releasing = steer === 0 || steer * keySteer < 0;
-    const rate = (releasing ? 20.0 : 12.0) * ss; // ~0.2 s in, ~0.13 s back to centre
-    keySteer += (steer - keySteer) * (1 - Math.exp(-rate * (dt || 0)));
+    // progressive ramp: a quick tap gives a small, smooth correction instead of a jerk
+    const rate = steer === 0 ? 13.0 : (steer * keySteer < 0 ? 10.0 : 6.5); // quicker keyboard turn-in and return
+    keySteer += (steer - keySteer) * (1 - Math.exp(-rate * frameDt));
     if (steer === 0 && Math.abs(keySteer) < 0.01) keySteer = 0;
     steer = keySteer;
-  }
-  { // keyboard throttle / brake ramp; releasing drops immediately
-    const k = 1 - Math.exp(-14.0 * (dt || 0));
-    keyThrottle = throttle > keyThrottle ? keyThrottle + (throttle - keyThrottle) * k : throttle;
-    keyBrake = brake > keyBrake ? keyBrake + (brake - keyBrake) * k : brake;
-    throttle = keyThrottle; brake = keyBrake;
   }
   throttle = Math.max(throttle, touch.throttle); brake = Math.max(brake, touch.brake);
   const drift = (keys.has('Space') || touch.drift) ? 1 : 0;
@@ -310,10 +249,9 @@ colliders.push({ type: 'box', kind: 'perimeter', x: 0, z: BZ, hw: BX + 2, hd: 1 
   colliders.length = 0;
   colliders.push(...out);
 }
-joltWorld.addColliders(colliders); // static Jolt bodies replace the old collision code
-window.joltWorld = joltWorld;
+buildGrid(colliders); // spatial hash for O(1) nearby-collider lookups
 
-function resetCar() { vehicle.reset(2.2, -44, 0); chase.snap(vehicle.view); shadowDirty = true; }
+function resetCar() { vehicle.reset(2.2, -44, 0); chase.snap(vehicle); shadowDirty = true; }
 document.getElementById('reset').addEventListener('click', (e) => { resetCar(); e.currentTarget.blur(); });
 const qBtn = document.getElementById('quality');
 qBtn.textContent = 'Detail: ' + (low ? 'low' : 'high');
@@ -366,7 +304,7 @@ if (params.get('clay') === '1') {
 }
 
 // ---------- loop ----------
-let lastFrameTime = performance.now();
+const timer = new THREE.Timer(); timer.connect(document);
 let shadowDirty = true, lastShadowPos = new THREE.Vector3(999, 0, 999);
 let fpsAcc = 0, fpsN = 0, govTimer = 0;
 const speedEl = document.getElementById('speed');
@@ -379,42 +317,37 @@ let prevHit = 0;
 
 resetCar();
 function frame(forcedDt, draw = true) {
-  const now = performance.now();
-  let dt = forcedDt ?? Math.max(0, (now - lastFrameTime) / 1000);
-  if (forcedDt === undefined) {
-    lastFrameTime = now;
-    // A suspended tab or phone should resume without jumping; ordinary slow frames keep real time.
-    if (document.hidden) dt = 0; else dt = Math.min(dt, 0.25);
-  }
-  if (feel.open) dt = 0;
-  if (dt > 0) {
-    autopilotStep(dt);
-    const input = readInput(dt);
-    vehicle.update(dt, input); // fixed 1/60 s Jolt steps inside
-  }
+  timer.update();
+  const dt = forcedDt ?? Math.min(Math.max(timer.getDelta(), 0), 0.05);
+  frameDt = dt;
+  autopilotStep(dt);
+  const input = readInput();
+  // fixed physics substeps for stability
+  const steps = 2, h = dt / steps;
+  for (let i = 0; i < steps; i++) vehicle.update(h, input, colliders);
 
   if (fixed && fixedCams[fixed]) {
     camera.position.set(...fixedCams[fixed].pos); camera.lookAt(...fixedCams[fixed].look);
   } else {
-    chase.update(dt, vehicle.view, block.occluders);
+    chase.update(dt, vehicle, block.occluders);
   }
   if (vehicle.hit && !prevHit) stats.collisions++;
   prevHit = vehicle.hit; vehicle.hit = 0;
 
-  blob.position.set(vehicle.view.x, 0.015, vehicle.view.z); blob.rotation.z = -vehicle.view.heading;
+  blob.position.set(vehicle.x, 0.015, vehicle.z); blob.rotation.z = -vehicle.heading;
   updateSmoke(dt);
 
   // speed-based FOV: widens up to +10 deg at top speed for a sense of pace
   if (!(fixed && fixedCams[fixed])) {
     const base = innerHeight > innerWidth ? 68 : 55;
     const t = Math.min(1, Math.abs(vehicle.speed) / 34);
-    const wantFov = base + (feel.isStable() ? 0 : 10) * t * t * (3 - 2 * t);
+    const wantFov = base + 10 * t * t * (3 - 2 * t);
     fovNow += (wantFov - fovNow) * (1 - Math.exp(-3.5 * dt));
     if (Math.abs(camera.fov - fovNow) > 0.02) { camera.fov = fovNow; camera.updateProjectionMatrix(); }
   }
 
   // sun shadow frustum follows the car; redraw static shadows only when the car moved enough
-  if (vehicle.model.position.distanceTo(lastShadowPos) > (low ? 0.35 : 0.2)) {
+  if (vehicle.model.position.distanceTo(lastShadowPos) > (low ? 0.35 : 0.08)) {
     sun.position.set(vehicle.x - 45, 30, vehicle.z + 22); sun.target.position.set(vehicle.x, 0, vehicle.z);
     shadowDirty = true; lastShadowPos.copy(vehicle.model.position);
   }
@@ -515,8 +448,6 @@ addEventListener('orientationchange', scheduleResize);
 if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', scheduleResize);
 if (window.visualViewport) visualViewport.addEventListener('resize', onResize);
 
-mountFeel((open) => { clearControls(); if (!open) lastFrameTime = performance.now(); });
-document.addEventListener('visibilitychange', () => { lastFrameTime = performance.now(); });
 Object.defineProperties(window, { pixelRatio: { get: () => pixelRatio }, shadowRedraws: { get: () => shadowRedraws } });
 Object.assign(window, { renderer, scene, camera, vehicle, block, hood, chase, autopilot, stats, resetCar, quality });
 document.getElementById('loading').hidden = true; window.__ready = true;
