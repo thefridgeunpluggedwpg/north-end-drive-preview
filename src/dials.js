@@ -1,14 +1,13 @@
 // Driving dials (0-100, 50 = the Dec 28 drift build with steering -30%). Saved on this device.
 import { TUNE } from './vehicle.js';
 const BASE = { ...TUNE };
-const KEY = 'ned-dials-v4';
-const DEF = { accel: 50, steps: 5, drift: 50, camera: 50, top: 50, brakes: 50, grip: 50, highsteer: 50, centre: 50 };
+const KEY = 'ned-dials-v5';
+const DEF = { accel: 50, steps: 5, drift: 50, top: 50, brakes: 50, grip: 50, highsteer: 50, centre: 50 };
 const RANGE = { steps: [1, 10] };
 const DIALS = [
   ['accel', 'Acceleration', 'Easy', 'Punchy'],
   ['steps', 'Steering steps each side of 0', '1 = twitchy', '10 = calm'],
   ['drift', 'Drift', 'Mild', 'Wild'],
-  ['camera', 'Camera height', 'Low', 'High'],
   ['top', 'Top speed', 'Slower', 'Faster'],
   ['brakes', 'Brakes', 'Soft', 'Strong'],
   ['grip', 'Tire grip', 'Slippery', 'Glued'],
@@ -33,8 +32,6 @@ export function setupDials(chase) {
     TUNE.slideGrip = BASE.slideGrip * m(st.grip, .5, 1, 1.8);
     TUNE.steerHighFrac = Math.min(1, BASE.steerHighFrac * m(st.highsteer, .55, 1, 1.8));
     TUNE.steerReturn = BASE.steerReturn * m(st.centre, .4, 1, 1.8);
-    chase.height = m(st.camera, 1.8, CAM.height, 4.5);
-    chase.dist = m(st.camera, 5.6, CAM.dist, 8.5);
     localStorage.setItem(KEY, JSON.stringify(st));
     read.textContent = DIALS.map(([k, l]) => `${l} ${st[k]}`).join(' · ');
   };
@@ -68,4 +65,15 @@ export function setupDials(chase) {
 #dialsPanel .row .close{background:#c8461f;color:#fff}`;
   document.head.append(css);
   apply();
+  // Camera zoom: pinch on the screen (phone) or mouse wheel (laptop). 0 = close and low, 1 = far and high.
+  let z = +(localStorage.getItem('ned-cam-zoom') ?? 0.35);
+  const setZoom = v => { z = Math.min(1, Math.max(0, v)); chase.height = 1.8 + 3.2 * z; chase.dist = 5.2 + 4.6 * z; localStorage.setItem('ned-cam-zoom', z.toFixed(3)); };
+  setZoom(z);
+  const cv = document.getElementById('c');
+  addEventListener('wheel', e => { if (panel.contains(e.target)) return; e.preventDefault(); setZoom(z + e.deltaY * 0.0012); }, { passive: false });
+  let pd = 0;
+  const dist2 = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  cv.addEventListener('touchstart', e => { if (e.targetTouches.length === 2) pd = dist2(e.targetTouches); }, { passive: true });
+  cv.addEventListener('touchmove', e => { if (e.targetTouches.length === 2 && pd) { const d = dist2(e.targetTouches); setZoom(z - (d - pd) * 0.004); pd = d; e.preventDefault(); } }, { passive: false });
+  cv.addEventListener('touchend', e => { if (e.targetTouches.length < 2) pd = 0; }, { passive: true });
 }
