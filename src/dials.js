@@ -1,22 +1,25 @@
 // Four driving dials (0-100, 50 = the Dec 28 drift build with steering -30%). Saved on this device.
 import { TUNE } from './vehicle.js';
 const BASE = { ...TUNE };
-const KEY = 'ned-dials-v1';
+const KEY = 'ned-dials-v2';
+const DEF = { accel: 50, lock: 5, speed: 5, drift: 50, camera: 50 };
+const RANGE = { lock: [1, 10], speed: [1, 10] };
 const DIALS = [
   ['accel', 'Acceleration', 'Easy', 'Punchy'],
-  ['steer', 'Steering', 'Calm', 'Sharp'],
+  ['lock', 'Wheel range (clicks each side of 0)', '1', '10'],
+  ['speed', 'Wheel speed (time to full lock)', 'Slow', 'Quick'],
   ['drift', 'Drift', 'Mild', 'Wild'],
   ['camera', 'Camera height', 'Low', 'High'],
 ];
 const m = (n, lo, mid, hi) => n <= 50 ? lo + (mid - lo) * (n / 50) : mid + (hi - mid) * ((n - 50) / 50);
 export function setupDials(chase) {
   const CAM = { dist: chase.dist, height: chase.height };
-  let st = { accel: 50, steer: 50, drift: 50, camera: 50 };
+  let st = { ...DEF };
   try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {}
   const apply = () => {
-    const a = m(st.accel, .6, 1, 1.5), s = m(st.steer, .6, 1, 1.5);
+    const a = m(st.accel, .6, 1, 1.5);
     TUNE.accel = BASE.accel * a; TUNE.reverseAccel = BASE.reverseAccel * a;
-    TUNE.maxSteer = BASE.maxSteer * s; TUNE.steerRate = BASE.steerRate * s;
+    TUNE.maxSteer = BASE.maxSteer * st.lock / 5; TUNE.steerRate = BASE.steerRate * st.speed / 5;
     TUNE.driftGrip = m(st.drift, 3.2, BASE.driftGrip, .9);
     TUNE.driftYawKick = m(st.drift, .45, BASE.driftYawKick, 1.3);
     TUNE.maxDriftSlip = m(st.drift, .4, BASE.maxDriftSlip, .8);
@@ -29,14 +32,14 @@ export function setupDials(chase) {
   btn.id = 'dialsBtn'; btn.className = 'tag'; btn.type = 'button'; btn.textContent = 'Dials'; btn.setAttribute('aria-label', 'Driving dials');
   const panel = document.createElement('div'); panel.id = 'dialsPanel'; panel.hidden = true;
   panel.innerHTML = '<h3>Driving dials</h3>' + DIALS.map(([k, l, lo, hi]) =>
-    `<label><span class="dl">${l} <b id="dv-${k}"></b></span><input type="range" min="0" max="100" step="1" data-k="${k}"><span class="ends"><i>${lo}</i><i>${hi}</i></span></label>`).join('') +
-    '<p class="read"></p><div class="row"><button class="reset">Reset to middle</button><button class="close">Drive</button></div>';
+    `<label><span class="dl">${l} <b id="dv-${k}"></b></span><input type="range" min="${(RANGE[k]||[0,100])[0]}" max="${(RANGE[k]||[0,100])[1]}" step="1" data-k="${k}"><span class="ends"><i>${lo}</i><i>${hi}</i></span></label>`).join('') +
+    '<p class="read"></p><div class="row"><button class="reset">Reset</button><button class="close">Drive</button></div>';
   const read = panel.querySelector('.read');
   panel.querySelectorAll('input').forEach(inp => {
     const k = inp.dataset.k; inp.value = st[k]; panel.querySelector('#dv-' + k).textContent = st[k];
     inp.addEventListener('input', () => { st[k] = +inp.value; panel.querySelector('#dv-' + k).textContent = st[k]; apply(); });
   });
-  panel.querySelector('.reset').onclick = () => { st = { accel: 50, steer: 50, drift: 50, camera: 50 }; panel.querySelectorAll('input').forEach(i => { i.value = 50; panel.querySelector('#dv-' + i.dataset.k).textContent = 50; }); apply(); };
+  panel.querySelector('.reset').onclick = () => { st = { ...DEF }; panel.querySelectorAll('input').forEach(i => { i.value = st[i.dataset.k]; panel.querySelector('#dv-' + i.dataset.k).textContent = st[i.dataset.k]; }); apply(); };
   panel.querySelector('.close').onclick = () => { panel.hidden = true; };
   btn.onclick = () => { panel.hidden = !panel.hidden; };
   ['pointerdown', 'touchstart', 'keydown'].forEach(ev => { panel.addEventListener(ev, e => e.stopPropagation(), { passive: true }); btn.addEventListener(ev, e => e.stopPropagation(), { passive: true }); });
