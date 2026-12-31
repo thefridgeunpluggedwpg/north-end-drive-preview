@@ -4,6 +4,7 @@ import { skyTexture, radialSprite, plateTexture } from './textures.js';
 import { buildBlock, LAYOUT } from './block.js';
 import { Vehicle, buildGrid } from './vehicle.js';
 import { ChaseCamera } from './chase.js';
+import { setupDials } from './dials.js';
 import { applyPolish } from './polish.js';
 import { buildNeighbourhood } from './neighbourhood.js';
 
@@ -76,6 +77,7 @@ scene.add(carModel);
 }
 const vehicle = new Vehicle(carModel);
 const chase = new ChaseCamera(camera);
+setupDials(chase);
 
 // contact shadow blob under the car
 const blob = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 5.4), new THREE.MeshBasicMaterial({ map: radialSprite('rgba(0,0,0,0.5)'), transparent: true, depthWrite: false }));
